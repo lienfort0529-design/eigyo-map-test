@@ -1,0 +1,12 @@
+:root { --ink: #18202e; --sub: #5b6577; --line: #d5dbe5; --blue: #2a56a8; --bg: #f3f5f9; --red: #b3261e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; line-break: strict; }
+[hidden] { display: none !important; }
+input, select, button { font: inherit; min-height: 48px; border-radius: 10px; }
+input, select { width: 100%; padding: 10px 12px; border: 1px solid #8a94a6; background: #fff; color: var(--ink); }
+label { display: block; margin: 0 0 14px; font-size: 14px; font-weight: 600; } label input, label select { margin-top: 4px; font-size: 16px; font-weight: 400; }
+button { padding: 10px 16px; border: 1px solid var(--blue); background: #fff; color: var(--blue); font-weight: 600; cursor: pointer; }
+button.main { background: var(--blue); color: #fff; } button.stop { border-color: var(--red); color: var(--red); }
+button:disabled { opacity: .5; } :focus-visible { outline: 3px solid #f0a020; outline-offset: 2px; }
+.err { color: var(--red); font-weight: 600; } .ok { color: #1c6b3a; font-weight: 600; }
+.note { margin: 0 0 14px; font-size: 14px; color: var(--sub); }

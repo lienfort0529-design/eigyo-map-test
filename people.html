@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>人の管理｜営業マップ（架空データ）</title><link rel="stylesheet" href="共通.css">
+<style>
+header { padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: #18202e; color: #fff; } h1 { margin: 0; font-size: 20px; } h2 { margin: 28px 0 10px; font-size: 17px; } header a { color: #c9d8f5; display: inline-block; padding: 8px 0; }
+main { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); }
+.p, form, #link { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; } .p.off { background: #eceff4; } .p b { font-size: 17px; }
+.p small { display: block; color: var(--sub); font-size: 13px; overflow-wrap: anywhere; } .st { float: right; font-size: 13px; font-weight: 600; } .b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .b > * { flex: 1 1 140px; width: auto; }
+#link { border: 2px solid var(--blue); } #link input { margin-bottom: 10px; }
+</style></head><body>
+<header><a href="login.html">← もどる</a><h1>人の管理（架空データで試す用）</h1></header>
+<main><p id="out" role="alert"></p>
+<div id="link" hidden tabindex="-1"><p id="linkText" style="margin-top:0"></p><input id="linkUrl" readonly aria-label="本人に渡すリンク"><button class="main" id="bCopy">リンクをコピー</button><p class="note" id="copied" role="status" style="margin:10px 0 0">このリンクで、その人としてログインできます。本人だけに送ってください。1回使うと使えなくなります。</p></div>
+<div id="all" hidden>
+<h2>招待する</h2>
+<form id="fNew">
+  <label>名前（地図に出ます）<input id="nName" required autocomplete="off"></label>
+  <label>メールアドレス（ログインに使います）<input id="nMail" type="email" required autocomplete="off" autocapitalize="off"></label>
+  <label>役割<select id="nRole"><option value="staff">社員</option><option value="agent">代理店</option><option value="admin">管理者</option></select></label>
+  <label id="lCo" hidden>会社<select id="nCo"></select></label>
+  <label>所属<select id="nBr"><option value="hq">本社</option><option value="kyushu">九州</option></select></label>
+  <button class="main" id="bNew">招待リンクを作る</button>
+</form>
+<h2>人</h2><div id="list"></div>
+<h2>代理店の会社</h2><div id="cos"></div>
+<form id="fCo"><label>会社名<input id="cName" required autocomplete="off"></label><button id="bCo">会社を追加</button></form>
+</div></main>
+<script src="部品/supabase-2.121.0.js"></script><script src="設定.js"></script><script src="共通.js"></script>
+<script>
+const ROLE = { admin: '管理者', staff: '社員', agent: '代理店' };
+const el = (t, p, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c.filter(x => x != null)); return e; }; // 名前は文字として入れる（HTML にしない）
+const btn = (label, cls, f) => { const b = el('button', { type: 'button', className: cls, textContent: label }); b.onclick = () => press(b, $('out'), f); return b; };
+const opts = (v, m) => Object.entries(m).map(([k, t]) => el('option', { value: k, textContent: t, selected: k === v }));
+async function makeLink(body) {
+  const { data, error } = await sb.functions.invoke('people-admin', { body });
+  if (error) { let m = error; try { m = (await error.context.json()).error || m; } catch (e) { } throw m; }
+  $('linkText').textContent = data.name + ' さんに渡す' + (data.kind === 'recovery' ? '「パスワード決め直し」' : '「招待」') + 'のリンクができました。';
+  $('linkUrl').value = new URL('login.html', location.href).href + '#t=' + encodeURIComponent(data.token) + '&k=' + data.kind; $('bCopy').textContent = 'リンクをコピー';
+  $('link').hidden = false; $('link').scrollIntoView({ block: 'center' }); $('link').focus();
+}
+async function set(p, v, ask) { if (ask && !confirm(ask)) return; const d = await rpc('m_person_set', { pid: p.id, v }); if (d.people) draw(d); else location.href = 'login.html'; }
+let cos = [];
+function draw(d) {
+  cos = d.companies;
+  const on = Object.fromEntries(d.companies.filter(c => c.active).map(c => [c.name, c.name]));
+  const keep = $('nCo').value; $('nCo').replaceChildren(...opts(keep, on));
+  $('list').replaceChildren(...d.people.map(p => {
+    const role = el('select', { ariaLabel: p.name + ' の役割' }, ...opts(p.role, ROLE)), co = el('select', { ariaLabel: p.name + ' の会社' }, ...opts(p.company, p.company && !on[p.company] ? { [p.company]: p.company + '（停止中）', ...on } : on)), br = el('select', { ariaLabel: p.name + ' の所属' }, ...opts(p.branch, { hq: '本社', kyushu: '九州' }));
+    co.hidden = p.role !== 'agent'; role.onchange = () => { co.hidden = role.value !== 'agent'; };
+    return el('div', { className: 'p' + (p.active ? '' : ' off') }, el('span', { className: 'st', textContent: !p.active ? '停止中' : p.started ? '利用中' : '招待中' }), el('b', { textContent: p.name }),
+      el('small', { textContent: ROLE[p.role] + (p.company ? '・' + p.company : '') + '・' + p.email }), el('small', { textContent: p.last ? '最後のログイン ' + new Date(p.last).toLocaleString('ja-JP') : 'まだログインしていません' }),
+      p.active ? el('div', { className: 'b' }, role, co, br, btn('変更を保存', '', () => set(p, { role: role.value, company: co.value, branch: br.value }))) : null,
+      el('div', { className: 'b' }, p.active ? btn(p.started ? 'パスワード決め直しのリンク' : '招待リンクを作り直す', '', () => makeLink({ action: 'relink', id: p.id })) : null,
+        p.active ? btn('この人を止める', 'stop', () => set(p, { active: false }, p.name + ' さんを止めます。すぐに使えなくなります。記録は残ります。')) : btn('使えるように戻す', '', () => set(p, { active: true }))));
+  }));
+  $('cos').replaceChildren(...d.companies.map(c => el('div', { className: 'p' + (c.active ? '' : ' off') }, el('b', { textContent: c.name }), el('div', { className: 'b' }, btn(c.active ? 'この会社を止める' : '使えるように戻す', c.active ? 'stop' : '', async () => {
+    if (c.active && !confirm(c.name + ' の人は、全員すぐに使えなくなります。記録は残ります。')) return; draw(await rpc('m_company_set', { company: c.name, is_active: !c.active })); })))));
+  $('all').hidden = false;
+}
+$('nRole').onchange = () => { $('lCo').hidden = $('nRole').value !== 'agent'; };
+$('fNew').onsubmit = e => { e.preventDefault(); press($('bNew'), $('out'), async () => {
+  await makeLink({ action: 'invite', name: $('nName').value, email: $('nMail').value, role: $('nRole').value, company: $('nCo').value, branch: $('nBr').value });
+  $('fNew').reset(); $('nRole').onchange(); draw(await rpc('m_people'));
+}); };
+$('fCo').onsubmit = e => { e.preventDefault(); press($('bCo'), $('out'), async () => {
+  const n = $('cName').value.replace(/[\s　]+/g, ' ').trim(); if (cos.some(c => c.name === n)) throw 'この会社はもうあります。止めている時は、下の「使えるように戻す」を押してください';
+  draw(await rpc('m_company_set', { company: $('cName').value, is_active: true })); $('fCo').reset(); }); };
+$('bCopy').onclick = async () => { try { await navigator.clipboard.writeText($('linkUrl').value); $('bCopy').textContent = 'コピーしました'; } catch (e) { $('linkUrl').select(); $('bCopy').textContent = '上の文字を長押ししてコピーしてください'; } };
+(async () => {
+  if (!sb) { $('out').textContent = 'まだ準備中です（つなぐ先の設定がありません）'; return; }
+  const { data } = await sb.auth.getSession(); if (!data.session) return location.replace('login.html');
+  try { draw(await rpc('m_people')); } catch (e) { $('out').textContent = ja(e); $('out').className = 'err'; }
+})();
+</script></body></html>

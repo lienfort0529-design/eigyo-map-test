@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>ログイン｜営業マップ（架空データ）</title><link rel="stylesheet" href="共通.css">
+<style>
+body { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; background: #18202e; }
+main { width: 100%; max-width: 380px; background: #fff; border-radius: 16px; padding: 24px 20px; } h1 { margin: 0; font-size: 22px; } main button { width: 100%; margin-bottom: 10px; }
+.tag { display: inline-block; margin: 4px 0 18px; padding: 1px 10px; border-radius: 6px; background: #fdf0d5; font-size: 13px; }
+.see { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 400; } .see input { width: 22px; min-height: 22px; margin: 0; }
+</style></head><body><main>
+<h1>営業マップ</h1><span class="tag">架空データで試す用</span>
+<p id="out" role="alert"></p>
+<form id="fLogin" hidden>
+  <label>メールアドレス<input id="mail" type="email" autocomplete="username" autocapitalize="off" required></label>
+  <label>パスワード<input id="pw" type="password" autocomplete="current-password" required></label>
+  <button class="main" id="bLogin">ログイン</button>
+  <p class="note">パスワードを忘れた時は、管理者に「決め直しのリンク」を頼んでください。</p>
+</form>
+<div id="fStart" hidden><p id="startText"></p><button class="main" id="bStart">はじめる</button></div>
+<form id="fPw" hidden>
+  <p class="note">これから使うパスワードを決めてください。10文字以上で、ほかのサービスと同じ物は使わないでください。</p>
+  <input id="pwMail" type="email" autocomplete="username" hidden readonly>
+  <label>新しいパスワード<input id="pw1" type="password" autocomplete="new-password" minlength="10" required></label>
+  <label>もう一度<input id="pw2" type="password" autocomplete="new-password" minlength="10" required></label>
+  <label class="see"><input id="see" type="checkbox">文字を見せる</label>
+  <button class="main" id="bPw">このパスワードにする</button>
+</form>
+<div id="fIn" hidden><p><b id="who"></b> でログイン中です。</p><button class="main" id="bMap">地図を開く</button><button id="bPeople" hidden>人の管理を開く</button><button id="bOut">ログアウト</button></div>
+</main>
+<script src="部品/supabase-2.121.0.js"></script><script src="設定.js"></script><script src="共通.js"></script>
+<script>
+const show = id => ['fLogin', 'fStart', 'fPw', 'fIn'].forEach(x => $(x).hidden = x !== id);
+const h = new URLSearchParams(location.hash.slice(1)), token = h.get('t'), kind = h.get('k') === 'recovery' ? 'recovery' : 'invite';
+async function pwForm() { const { data } = await sb.auth.getSession(); $('pwMail').value = data.session.user.email; show('fPw'); $('pw1').focus(); }
+async function home() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return show('fLogin');
+  if (localStorage.getItem('sv_pw')) return pwForm(); // リンクで入ったあと、パスワードを決める前に閉じた人
+  try { const c = await rpc('m_config'); $('who').textContent = c.me; $('bPeople').hidden = c.role !== 'admin'; show('fIn'); }
+  catch (e) {
+    $('out').textContent = ja(e); $('out').className = 'err';
+    if (!/使えない人|ログインし直して/.test(ja(e))) { $('out').textContent = /電波/.test(ja(e)) ? '電波が届きません。つながる所で、この画面を開き直してください' : 'うまくつながりません。少し待って、この画面を開き直してください'; $('who').textContent = (JSON.parse(localStorage.getItem('sv_cfg') || '{}').me || '前の人'); show('fIn'); return; } // 電波がないだけなら、ログインは残す
+    await sb.auth.signOut({ scope: 'local' }); show('fLogin');
+  }
+}
+if (!sb) { $('out').textContent = 'まだ準備中です（つなぐ先の設定がありません）'; $('out').className = 'err'; }
+else if (token) { // 開いただけでは使わない。LINE WORKS がリンクを先に開いても、使用済みにならないように
+  $('startText').textContent = kind === 'recovery' ? 'パスワードを決め直します。' : '招待されています。最初に、パスワードを決めます。'; show('fStart');
+} else home();
+$('bStart').onclick = () => press($('bStart'), $('out'), async () => {
+  const { error } = await sb.auth.verifyOtp({ token_hash: token, type: kind }); if (error) throw error;
+  localStorage.setItem('sv_pw', '1'); history.replaceState(null, '', location.pathname); await pwForm();
+});
+$('fPw').onsubmit = e => { e.preventDefault(); press($('bPw'), $('out'), async () => {
+  if ($('pw1').value !== $('pw2').value) throw '2つのパスワードが違います';
+  const { error } = await sb.auth.updateUser({ password: $('pw1').value }); if (error) throw error;
+  localStorage.removeItem('sv_pw'); $('pw1').value = $('pw2').value = '';
+  await sb.auth.signOut({ scope: 'others' }).catch(() => {}); await home();
+}); };
+$('see').onchange = () => ['pw1', 'pw2'].forEach(x => $(x).type = $('see').checked ? 'text' : 'password');
+$('fLogin').onsubmit = e => { e.preventDefault(); press($('bLogin'), $('out'), async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $('mail').value.trim(), password: $('pw').value }); if (error) throw error;
+  $('pw').value = ''; localStorage.removeItem('sv_pw'); await home();
+}); };
+$('bOut').onclick = () => press($('bOut'), $('out'), async () => {
+  const { data } = await sb.auth.getSession(), n = data.session ? JSON.parse(localStorage.getItem('sv_mQueue_' + data.session.user.id) || '[]').length : 0;
+  if (n && !confirm('まだ送れていない記録が ' + n + '件あります。ログアウトしても消えませんが、もう一度ログインするまで送られません。ログアウトしますか？')) return;
+  await sb.auth.signOut({ scope: 'local' }); ['sv_mPins', 'sv_cfg'].forEach(k => localStorage.removeItem(k)); show('fLogin'); // 覚えたピンを残さない
+});
+$('bMap').onclick = () => location.href = 'map.html';
+$('bPeople').onclick = () => location.href = 'people.html';
+</script></body></html>
