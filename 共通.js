@@ -15,8 +15,17 @@ async function rpc(name, args) { const { data, error } = await sb.rpc(name, args
 // ボタンを押している間は2回押せないようにし、失敗は out に日本語で出す
 async function press(btn, out, f) {
   if (btn.disabled) return; btn.disabled = true; out.textContent = '';
-  try { await f(); } catch (e) { out.textContent = ja(e); out.className = 'err'; } finally { btn.disabled = false; }
+  try { await f(); } catch (e) { out.textContent = ja(e); out.className = 'err'; out.scrollIntoView({ block: 'nearest' }); } finally { btn.disabled = false; }
 }
+// キーボードが出ている時、送るボタンが見える所まで画面を動かす。iPhone の Safari は、キーボードのすぐ上の帯が指の操作を取るので、隠れたボタンは押しても効かない
+function showSend() {
+  const v = window.visualViewport, a = document.activeElement, b = a && a.form && a.form.querySelector('button');
+  if (!v || !b || v.height > innerHeight - 120) return; // キーボードが出ていない
+  const gap = scrollY - v.pageTop, over = b.getBoundingClientRect().bottom + gap + 12 - v.height; // gap：見えている所からの位置に直す（iPhone と Android で数え方が違う）
+  if (over > 0 && a.getBoundingClientRect().top + gap - over > 28) scrollBy(0, over); // 入力中の欄が隠れるなら動かさない
+}
+document.addEventListener('focusin', () => setTimeout(showSend, 400));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(showSend, 150));
 // 画面をスマホに覚えさせる（sw.js）。新しい版は裏で取り、次に開いた時に替わる。このMacで直している間（8773）は使わない
 if ('serviceWorker' in navigator && location.port !== '8773') window.addEventListener('load', () => {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {

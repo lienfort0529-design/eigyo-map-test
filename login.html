@@ -15,7 +15,7 @@ main { width: 100%; max-width: 380px; background: #fff; border-radius: 16px; pad
   <button class="main" id="bLogin">ログイン</button>
   <p class="note">パスワードを忘れた時は、管理者に「決め直しのリンク」を頼んでください。</p>
 </form>
-<div id="fStart" hidden><p id="startText"></p><button class="main" id="bStart">はじめる</button></div>
+<div id="fStart" hidden><p id="startText"></p><button class="main" id="bStart">はじめる</button><button id="bHave" hidden>パスワードを決めてある人はログイン</button></div>
 <form id="fPw" hidden>
   <p class="note">これから使うパスワードを決めてください。10文字以上で、ほかのサービスと同じ物は使わないでください。</p>
   <input id="pwMail" type="email" autocomplete="username" hidden readonly>
@@ -44,12 +44,19 @@ async function home() {
 }
 if (!sb) { $('out').textContent = 'まだ準備中です（つなぐ先の設定がありません）'; $('out').className = 'err'; }
 else if (token) { // 開いただけでは使わない。LINE WORKS がリンクを先に開いても、使用済みにならないように
-  $('startText').textContent = kind === 'recovery' ? 'パスワードを決め直します。' : '招待されています。最初に、パスワードを決めます。'; show('fStart');
+  $('startText').textContent = kind === 'recovery' ? 'パスワードを決め直します。' : '招待されています。最初に、パスワードを決めます。'; $('bHave').hidden = kind === 'recovery'; show('fStart');
 } else home();
 $('bStart').onclick = () => press($('bStart'), $('out'), async () => {
-  const { error } = await sb.auth.verifyOtp({ token_hash: token, type: kind }); if (error) throw error;
+  const { error } = await sb.auth.verifyOtp({ token_hash: token, type: kind });
+  if (error) { // 使い終わったリンク：行き止まりにせず、ログインの画面（もう入っている人は「地図を開く」）へ進める
+    if (!/^このリンクは使えません/.test(ja(error))) throw error;
+    history.replaceState(null, '', location.pathname); await home();
+    if (!$('fLogin').hidden && !$('out').textContent) throw 'このリンクは、使い終わったか期限が切れています。パスワードを決めてある人は、下からログインしてください。まだの人は、管理者に新しいリンクをもらってください';
+    return;
+  }
   localStorage.setItem('sv_pw', '1'); history.replaceState(null, '', location.pathname); await pwForm();
 });
+$('bHave').onclick = () => press($('bHave'), $('out'), home);
 $('fPw').onsubmit = e => { e.preventDefault(); press($('bPw'), $('out'), async () => {
   if ($('pw1').value !== $('pw2').value) throw '2つのパスワードが違います';
   const { error } = await sb.auth.updateUser({ password: $('pw1').value }); if (error) throw error;

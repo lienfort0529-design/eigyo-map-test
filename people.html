@@ -13,13 +13,14 @@ main { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(40px + env(safe
 <div id="link" hidden tabindex="-1"><p id="linkText" style="margin-top:0"></p><input id="linkUrl" readonly aria-label="本人に渡すリンク"><button class="main" id="bCopy">リンクをコピー</button><p class="note" id="copied" role="status" style="margin:10px 0 0">このリンクで、その人としてログインできます。本人だけに送ってください。1回使うと使えなくなります。</p></div>
 <div id="all" hidden>
 <h2>招待する</h2>
-<form id="fNew">
+<form id="fNew" novalidate>
   <label>名前（地図に出ます）<input id="nName" required autocomplete="off"></label>
   <label>メールアドレス（ログインに使います）<input id="nMail" type="email" required autocomplete="off" autocapitalize="off"></label>
   <label>役割<select id="nRole"><option value="staff">社員</option><option value="agent">代理店</option><option value="admin">管理者</option></select></label>
   <label id="lCo" hidden>会社<select id="nCo"></select></label>
   <label>所属<select id="nBr"><option value="hq">本社</option><option value="kyushu">九州</option></select></label>
   <button class="main" id="bNew">招待リンクを作る</button>
+  <p id="outNew" role="alert" style="margin:10px 0 0"></p>
 </form>
 <h2>人</h2><div id="list"></div>
 <h2>代理店の会社</h2><div id="cos"></div>
@@ -58,7 +59,10 @@ function draw(d) {
   $('all').hidden = false;
 }
 $('nRole').onchange = () => { $('lCo').hidden = $('nRole').value !== 'agent'; };
-$('fNew').onsubmit = e => { e.preventDefault(); press($('bNew'), $('out'), async () => {
+$('fNew').onsubmit = e => { e.preventDefault(); press($('bNew'), $('outNew'), async () => {
+  const mail = $('nMail'); mail.value = mail.value.normalize('NFKC').replace(/[\s「」<>]/g, ''); // 貼った時に付いた「」・空白・全角を直す
+  if (!$('nName').value.trim()) { $('nName').focus(); throw '名前を入れてください'; }
+  if (!mail.value || !mail.checkValidity()) { mail.focus(); throw 'メールアドレスを、例のように入れてください（例：hanako@example.com）'; }
   await makeLink({ action: 'invite', name: $('nName').value, email: $('nMail').value, role: $('nRole').value, company: $('nCo').value, branch: $('nBr').value });
   $('fNew').reset(); $('nRole').onchange(); draw(await rpc('m_people'));
 }); };

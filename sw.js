@@ -9,16 +9,16 @@ const FILES = {
  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css": "b570abbda963c60b",
  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js": "5c9aecfc30e45645",
  "index.html": "f6392bf96c668cd3",
- "login.html": "7c8831199ec79e11",
- "map.html": "b56423d2caee0f8b",
+ "login.html": "bdc943e9e5b79278",
+ "map.html": "2374ddfca1f97bea",
  "muni.json": "46e6f5c31478ffa4",
- "people.html": "2642cb7e552f604e",
+ "people.html": "568175fc9ba8e760",
  "共通.css": "71699e85bf97a67d",
- "共通.js": "8fbbdcc2170fb4e4",
+ "共通.js": "a43158674f2850e4",
  "設定.js": "b5b2d4893457dfe9",
  "部品/supabase-2.121.0.js": "4ec3b7e87b1e41c3"
 };
-const VER = 'd7cd5117', CACHE = 'sv-eigyo-' + VER, FONTS = 'sv-eigyo-fonts';
+const VER = 'e875ead9', CACHE = 'sv-eigyo-' + VER, FONTS = 'sv-eigyo-fonts';
 const LAZY = ['conv.json']; // 重いので、使った時に覚える
 const at = f => new URL(f, self.registration.scope).href;
 const WANT = new Map(Object.entries(FILES).map(([f, h]) => [at(f), h]));
